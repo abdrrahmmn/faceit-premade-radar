@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "FACEIT Premade Radar",
+  "version": "0.1.0",
+  "description": "FACEIT maç odasında rakip oyuncuların birlikte girdiği maçları ve birlikteyken map bazında galibiyet/mağlubiyet durumlarını gösterir.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://open.faceit.com/*",
+    "https://www.faceit.com/*"
+  ],
+  "background": {
+    "scripts": ["lib/api.js", "lib/analyze.js", "background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.faceit.com/*"],
+      "js": ["lib/analyze.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "action": {
+    "default_title": "Premade Radar ayarları",
+    "default_icon": "icons/icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "premade-radar@patrickj.local",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

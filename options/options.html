@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Premade Radar Ayarları</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <h1><span>Premade</span> Radar</h1>
+    <p class="lead">FACEIT maç odasında rakiplerin birlikte girdiği maçları ve map bazında W-L durumunu gösterir.</p>
+
+    <section id="perm" hidden>
+      <p>Eklentinin <code>faceit.com</code> ve <code>open.faceit.com</code> erişim izni yok.</p>
+      <button id="grant" type="button">İzinleri ver</button>
+    </section>
+
+    <form id="form">
+      <label>
+        FACEIT API anahtarı
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+        <small><a href="https://developers.faceit.com" target="_blank" rel="noopener">developers.faceit.com</a> → App oluştur → API Keys → anahtar ekle.</small>
+      </label>
+
+      <label>
+        FACEIT profil linkin ya da nickname'in
+        <input id="nickname" type="text" autocomplete="off" spellcheck="false" placeholder="https://www.faceit.com/en/players/nickname">
+        <small>Hangi takımın rakip olduğunu bulmak için kullanılır. Profil sayfanın adresini yapıştırman yeterli.</small>
+      </label>
+
+      <label>
+        Oyuncu başına taranacak maç sayısı
+        <input id="matchCount" type="number" min="10" max="200" step="10">
+      </label>
+
+      <label class="check">
+        <input id="showOwnTeam" type="checkbox">
+        Kendi takımımın premade gruplarını da göster
+      </label>
+
+      <div class="actions">
+        <button type="submit">Kaydet ve doğrula</button>
+        <span id="status" role="status"></span>
+      </div>
+    </form>
+
+    <button id="clear" type="button" class="link">Önbelleği temizle</button>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>
