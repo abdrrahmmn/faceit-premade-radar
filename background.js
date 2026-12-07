@@ -1,6 +1,9 @@
 /* Arka plan: API çağrıları, önbellek ve analiz burada yapılır. */
 "use strict";
 
+// Chrome (service worker) yardımcı dosyaları burada yükler; Firefox manifest'teki "scripts" listesiyle yükler.
+if (typeof importScripts === "function") importScripts("lib/compat.js", "lib/api.js", "lib/analyze.js");
+
 const DEFAULTS = { apiKey: "", nickname: "", playerId: "", matchCount: 50, showOwnTeam: false };
 const HISTORY_TTL_MS = 15 * 60 * 1000;
 const MAX_MAP_LOOKUPS = 40;
@@ -197,14 +200,20 @@ async function verify() {
   }
 }
 
-browser.runtime.onMessage.addListener((msg) => {
-  if (!msg || typeof msg !== "object") return undefined;
-  if (msg.type === "analyze" && typeof msg.matchId === "string") {
-    return analyzeRoom(msg.matchId, !!msg.force).catch((e) => ({ error: errorInfo(e) }));
-  }
+function handleMessage(msg) {
+  if (!msg || typeof msg !== "object") return null;
+  if (msg.type === "analyze" && typeof msg.matchId === "string") return analyzeRoom(msg.matchId, !!msg.force);
   if (msg.type === "verify") return verify();
-  if (msg.type === "openOptions") return browser.runtime.openOptionsPage();
-  return undefined;
+  if (msg.type === "openOptions") return browser.runtime.openOptionsPage().then(() => null);
+  return null;
+}
+
+// Chrome, dinleyiciden dönen Promise'i cevap olarak kabul etmiyor; sendResponse + `return true` iki tarayıcıda da çalışır.
+browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  const pending = handleMessage(msg);
+  if (!pending) return false;
+  pending.then(sendResponse, (e) => sendResponse({ error: errorInfo(e) }));
+  return true;
 });
 
 browser.action.onClicked.addListener(() => browser.runtime.openOptionsPage());

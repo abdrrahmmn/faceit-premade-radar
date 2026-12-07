@@ -1,8 +1,8 @@
 # FACEIT Premade Radar
 
-> Firefox extension for FACEIT CS2 match rooms: finds which opponents queue together (premades), how often, and how they perform per map, solo vs. together, with veto suggestions. Uses the official FACEIT Data API with your own key. Not affiliated with FACEIT.
+> Firefox & Chrome extension for FACEIT CS2 match rooms: finds which opponents queue together (premades), how often, and how they perform per map, solo vs. together, with veto suggestions. Uses the official FACEIT Data API with your own key. Not affiliated with FACEIT.
 
-Firefox eklentisi. FACEIT CS2 maç odasında karşı takımdaki oyuncuların son N maçını tarar:
+Firefox ve Chrome eklentisi. FACEIT CS2 maç odasında karşı takımdaki oyuncuların son N maçını tarar:
 
 - **Premade tespiti:** Hangi oyuncular (ikili, üçlü, dörtlü, beşli) kaç maça birlikte girmiş, W-L durumları ve en son ne zaman birlikte oynadıkları.
 - **Veto görünümü (varsayılan):** Her map için rakibin ve senin takımının kazanma oranı yan yana gösterilir. Fark büyükse **SEÇ** ya da **BAN** önerisi çıkar. Bir mape tıklayınca rakip oyuncuların o mapteki solo ve birlikte sonuçları ile K/D'leri açılır.
@@ -11,17 +11,31 @@ Firefox eklentisi. FACEIT CS2 maç odasında karşı takımdaki oyuncuların son
 
 "Birlikte" demek, oyuncunun şu anki takım arkadaşlarından en az biriyle aynı tarafta oynadığı maç demek. Sadece 5v5 maçlar sayılır; aim ve 1v1 maçları elenir.
 
-## Kurulum (geliştirici modu)
+## İndir ve kur
 
-1. Bu repoyu indir (`git clone` ya da **Code → Download ZIP**).
-2. Firefox'ta `about:debugging#/runtime/this-firefox` adresine git, **Load Temporary Add-on…** butonuna bas ve `manifest.json` dosyasını seç.
-3. Araç çubuğundaki radar ikonuna tıkla. Açılan ayarlar sayfasında:
-   - **FACEIT API anahtarını** gir. Anahtar için: [developers.faceit.com](https://developers.faceit.com) → soldaki roket ikonu (App Studio) → **Create App** → **API Keys** → **Server side** anahtar oluştur.
-   - **Profil linkini** yapıştır (örneğin `https://www.faceit.com/en/players/<nickname>`). Nickname'de büyük-küçük harf önemli olduğu için link en garantisidir.
-   - **Kaydet ve doğrula** butonuna bas. Nickname, Elo ve seviyen görünmeli.
+En son sürümü **[Releases](https://github.com/abdrrahmmn/faceit-premade-radar/releases/latest)** sayfasından indir.
+
+### Chrome (Edge, Brave, Opera gibi Chromium tabanlı tarayıcılar da olur)
+
+1. `premade-radar-chrome-<sürüm>.zip` dosyasını indir ve bir klasöre çıkar.
+2. `chrome://extensions` adresine git ve sağ üstten **Geliştirici modu**nu aç.
+3. **Paketlenmemiş öğe yükle** (Load unpacked) butonuna bas ve çıkardığın klasörü seç.
+4. Eklentiyi araç çubuğuna sabitle (yapboz ikonu → raptiye), sonra ayarlar için ikona tıkla.
+
+### Firefox
+
+1. `premade-radar-firefox-<sürüm>.zip` dosyasını indir ve bir klasöre çıkar. Ya da repoyu klonla; repo kökü doğrudan Firefox'a yüklenebilir.
+2. `about:debugging#/runtime/this-firefox` adresine git, **Load Temporary Add-on…** butonuna bas ve `manifest.json` dosyasını seç.
+3. Ayarlar için araç çubuğundaki radar ikonuna tıkla.
+
+Firefox'ta geçici eklenti, tarayıcı kapanınca silinir. Kalıcı kurulum için eklentinin Mozilla'da (AMO) imzalanması gerekir.
+
+### İlk ayar (iki tarayıcıda da aynı)
+
+1. **FACEIT API anahtarını** gir. Anahtar için: [developers.faceit.com](https://developers.faceit.com) → soldaki roket ikonu (App Studio) → **Create App** → **API Keys** → **Server side** anahtar oluştur.
+2. **Profil linkini** yapıştır (örneğin `https://www.faceit.com/en/players/<nickname>`). Nickname'de büyük-küçük harf önemli olduğu için link en garantisidir.
+3. **Kaydet ve doğrula** butonuna bas. Nickname, Elo ve seviyen görünmeli.
 4. FACEIT'te bir maç odası aç (`faceit.com/…/cs2/room/…`). Sağ üstte panel belirir.
-
-Geçici eklenti Firefox kapanınca silinir. Kalıcı kurulum için eklentiyi AMO'da "unlisted" olarak imzalatmak gerekir (`npx web-ext sign`).
 
 ## Gizlilik
 
@@ -44,17 +58,22 @@ Oyuncu geçmişleri 15 dakika, maç mapleri kalıcı olarak önbelleğe alınır
 
 ```sh
 node --test test/                               # analiz mantığının testleri
-npx web-ext lint --ignore-files "test/**"       # Mozilla denetimi
+node scripts/build.mjs                          # dist/firefox, dist/chrome ve zip paketleri
+npx web-ext lint --source-dir dist/firefox      # Mozilla denetimi
 npx web-ext run                                 # Firefox'u eklentiyle başlatır
 ```
 
+Kaynaktaki `manifest.json` Firefox içindir. Chrome manifest'i derleme sırasında ondan türetilir: arka plan service worker olur, ikonlar PNG olur ve Firefox'a özel alanlar çıkarılır. `lib/compat.js`, Chrome'da `browser.*` API adını `chrome.*`'a bağlar.
+
 | Dosya | Görev |
 |---|---|
+| `lib/compat.js` | Chrome/Firefox API uyumu |
 | `lib/api.js` | FACEIT Data API istemcisi (eşzamanlılık sınırı, 429'da tekrar deneme, sayfalama, anahtar temizleme) |
 | `lib/analyze.js` | Premade grupları, oyuncu bazında solo/birlikte map istatistikleri, veto satırları (saf fonksiyonlar, testli) |
 | `background.js` | Veri toplama, önbellek, mesaj işleme |
 | `content.js` | Maç odasını tespit eder, paneli çizer (Shadow DOM) |
 | `options/` | Ayarlar sayfası |
+| `scripts/build.mjs` | Firefox ve Chrome paketlerini üretir |
 
 ## Lisans
 
