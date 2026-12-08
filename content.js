@@ -112,6 +112,29 @@
     .legend span.sc { display: flex; gap: 2px; }
     .legend span.sc i { width: 16px; height: 10px; border-radius: 2px; display: block; }
     .note { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+
+    /* Kadro ve rol etiketleri */
+    .kd-h, .kd { display: grid; grid-template-columns: 22px minmax(0, 1fr) 44px 36px; gap: 8px; align-items: center; }
+    .kd-h { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-bottom: 4px; }
+    .kd-h span:nth-child(n+3), .kd > span:nth-child(n+3) { text-align: right; }
+    .kd { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.05); font-size: 12px; }
+    .lvl { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--faint); display: grid; place-items: center; font-size: 10.5px; font-weight: 800; color: var(--muted); }
+    .lvl.hi { border-color: var(--accent); color: var(--text); }
+    .kd .who { min-width: 0; }
+    .kd .nmr { display: flex; align-items: baseline; gap: 6px; }
+    .kd .nmr b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kd .nmr small { color: var(--faint); font-size: 10.5px; white-space: nowrap; }
+    .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+    .chip { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.07); color: var(--text); white-space: nowrap; }
+    .chip small { color: var(--muted); font-weight: 600; margin-left: 3px; font-size: 10px; }
+    .chip.awp { background: rgba(120,140,255,.16); color: #c3cbff; }
+    .chip.rifler { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+    .chip.new { background: rgba(255,207,138,.13); color: #ffcf8a; }
+    .chip.smurf { background: rgba(229,72,77,.18); color: #ff9a9c; }
+    .tag.fr { border-color: #6f8cff; color: #b7c3ff; }
+    .pl .chips { margin-top: 2px; }
+    .pl .nm { white-space: normal; }
+    .pl .nm .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   `;
 
   const ICON_PATHS = {
@@ -199,6 +222,23 @@
     if (days < 30) return `${days} gün önce`;
     return `${Math.floor(days / 30)} ay önce`;
   }
+
+  function chip(t) {
+    return h("span", { class: `chip ${t.key}` }, t.label, t.value ? h("small", null, t.value) : null);
+  }
+  function roleChips(team, id, map) {
+    const prof = team.profiles && team.profiles[id];
+    const r = A.roleTags(prof, map);
+    const flag = A.accountFlag(prof);
+    if (!r.tags.length && !flag) return null;
+    const title = r.scope
+      ? `Rol: ${r.scope === "genel" ? "tüm zamanlar" : r.scope} istatistiğinden (${r.n} maç)${flag ? ` · ${flag.reasons.join(", ")}` : ""}`
+      : flag ? flag.reasons.join(", ") : "";
+    return h("span", { class: "chips", title }, flag ? chip({ key: flag.key, label: flag.label }) : null, r.tags.map(chip));
+  }
+  const isFriendGroup = (team, ids) =>
+    (team.friendPairs || []).some((f) => ids.includes(f.ids[0]) && ids.includes(f.ids[1]));
+  const wlText = (r) => `${r.w}G ${r.l}M`;
 
   // Premade kümeleri: en çok birlikte oynayan gruptan başlayarak her oyuncu tek kümeye girer.
   function clusters(team, minMatches = 3) {
@@ -305,6 +345,7 @@
     const nodes = [];
     if (!team.groups.length) {
       nodes.push(h("div", { class: "muted" }, `Son ${res.matchCount} maçta bu takımdan kimse birlikte oynamamış. Muhtemelen hepsi solo.`));
+      nodes.push(...friendHints(team, res));
       return nodes;
     }
     for (const g of team.groups.slice(0, 4)) {
@@ -316,20 +357,22 @@
             "div",
             { class: "grp-h" },
             h("span", { class: "gn", title: g.names.join(" + ") }, g.names.join(" + ")),
+            isFriendGroup(team, g.ids) ? h("span", { class: "tag fr", title: "Bu oyunculardan en az ikisi FACEIT'te arkadaş" }, "ARKADAŞ") : null,
             h("span", { class: `tag ${g.ids.length >= 5 ? "full" : ""}` }, sizeLabel(g.ids.length))
           ),
           h(
             "div",
             { class: "grp-m" },
             h("b", null, `${g.n} maç`),
-            " birlikte · ",
-            h("span", { class: tone(g) }, `${g.w}-${g.l} (%${pct(g)})`),
+            " tam bu kadroyla · ",
+            h("span", { class: tone(g), title: `${g.w} galibiyet, ${g.l} mağlubiyet` }, `${wlText(g)} (%${pct(g)})`),
             g.lastAt ? ` · son: ${ago(g.lastAt)}` : ""
           )
         )
       );
     }
     if (team.groups.length > 4) nodes.push(h("div", { class: "muted" }, `+${team.groups.length - 4} grup daha`));
+    nodes.push(...friendHints(team, res));
 
     if (team.pairs.length && team.groups.some((g) => g.ids.length >= 3)) {
       nodes.push(
@@ -337,7 +380,7 @@
           "details",
           null,
           h("summary", null, `İkililer (${team.pairs.length})`),
-          team.pairs.map((p) => h("div", { class: "row" }, h("span", null, p.names.join(" + ")), h("span", { class: tone(p) }, `${p.n} maç · ${p.w}-${p.l}`)))
+          team.pairs.map((p) => h("div", { class: "row" }, h("span", null, p.names.join(" + ")), h("span", { class: tone(p) }, `${p.n} maç · ${wlText(p)}`)))
         )
       );
     }
@@ -352,6 +395,51 @@
       );
     }
     return nodes;
+  }
+
+  // FACEIT arkadaşı olup son N maçta hiç birlikte oynamamış ikililer: ilk kez birlikte giriyor olabilirler.
+  function friendHints(team, res) {
+    const played = new Set(team.pairs.map((p) => p.ids.join("|")));
+    const order = team.players.map((p) => p.id);
+    const fresh = (team.friendPairs || []).filter((f) => !played.has([...f.ids].sort((a, b) => order.indexOf(a) - order.indexOf(b)).join("|")));
+    if (!fresh.length) return [];
+    return [
+      h(
+        "div",
+        { class: "note", style: "margin-top:4px" },
+        `FACEIT'te arkadaş ama son ${res.matchCount} maçta birlikte oynamamışlar: `,
+        fresh.map((f, i) => [i ? ", " : "", h("b", { style: "color:var(--text)" }, f.names.join(" + "))])
+      ),
+    ];
+  }
+
+  /* ---------- Kadro ---------- */
+
+  function kadroView(team, res) {
+    const map = res.currentMap && res.currentMap !== "?" ? res.currentMap : null;
+    const rows = team.stats.map((p) => {
+      const prof = (team.profiles && team.profiles[p.id]) || {};
+      const level = prof.level ?? p.level;
+      const r = map ? A.playerMap(p, map, "all") : p.overall;
+      return h(
+        "div",
+        { class: "kd" },
+        h("span", { class: `lvl ${level >= 9 ? "hi" : ""}`, title: `Seviye ${level ?? "?"}` }, level ?? "?"),
+        h(
+          "div",
+          { class: "who" },
+          h("div", { class: "nmr" }, h("b", { title: p.nickname }, p.nickname), prof.elo ? h("small", null, `${prof.elo} Elo`) : null),
+          roleChips(team, p.id, map)
+        ),
+        h("span", { class: tone(r), title: r.n ? `${r.w} galibiyet, ${r.l} mağlubiyet` : "" }, wl(r)),
+        h("span", { class: "dim" }, r.kd ?? "–")
+      );
+    });
+    return [
+      h("div", { class: "sh" }, `Kadro · ${map || "genel"}`),
+      h("div", { class: "kd-h" }, h("span"), h("span", null, "Oyuncu · rol"), h("span", { title: `Son ${res.matchCount} maçta ${map || "tüm maplerde"}` }, map ? "Mapte" : "Son N"), h("span", null, "K/D")),
+      rows,
+    ];
   }
 
   /* ---------- Veto görünümü ---------- */
@@ -374,7 +462,14 @@
         .filter((x) => x.m)
         .slice(0, 2)
         .map(({ g, m }) =>
-          h("div", { class: "gline" }, h("b", null, g.names.join(" + ")), ` birlikteyken ${v.map}: `, h("b", { class: tone(m) }, `${m.w}-${m.l}`))
+          h(
+            "div",
+            { class: "gline" },
+            h("b", null, g.names.join(" + ")),
+            h("br"),
+            `Bu ${g.ids.length} oyuncu birlikte ${v.map} oynadığı ${m.n} maçta: `,
+            h("b", { class: tone(m) }, `${m.w} galibiyet, ${m.l} mağlubiyet`)
+          )
         );
       const players = subject.stats.map((p) => {
         const s = A.playerMap(p, v.map, "solo");
@@ -383,7 +478,7 @@
         return h(
           "div",
           { class: "pl" },
-          h("span", { class: "nm", title: p.nickname }, p.nickname),
+          h("span", { class: "nm" }, h("span", { class: "t", title: p.nickname }, p.nickname), roleChips(subject, p.id, v.map)),
           h("span", { class: tone(s) }, wl(s)),
           h("span", { class: tone(t) }, wl(t)),
           h("span", { class: "dim" }, all.kd ?? "–")
@@ -543,6 +638,7 @@
         null,
         teamHead(subject, res.inMatch ? "Rakip" : "Takım B", false),
         groupCards(subject, res),
+        kadroView(subject, res),
         view.mode === "matrix" ? matrixView(res, subject, reference, labels) : vetoView(res, subject, reference, labels),
         subject.warnings.map((w) => h("div", { class: "warn" }, w))
       )
@@ -555,6 +651,7 @@
           null,
           teamHead(reference, res.inMatch ? "Senin takımın" : "Takım A", true),
           groupCards(reference, res),
+          kadroView(reference, res),
           reference.warnings.map((w) => h("div", { class: "warn" }, w))
         )
       );

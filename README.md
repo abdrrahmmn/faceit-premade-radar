@@ -7,7 +7,11 @@ Firefox ve Chrome eklentisi. FACEIT CS2 maç odasında karşı takımdaki oyuncu
 - **Premade tespiti:** Hangi oyuncular (ikili, üçlü, dörtlü, beşli) kaç maça birlikte girmiş, W-L durumları ve en son ne zaman birlikte oynadıkları.
 - **Veto görünümü (varsayılan):** Her map için rakibin ve senin takımının kazanma oranı yan yana gösterilir. Fark büyükse **SEÇ** ya da **BAN** önerisi çıkar. Bir mape tıklayınca rakip oyuncuların o mapteki solo ve birlikte sonuçları ile K/D'leri açılır.
 - **Matris görünümü:** Satırlarda oyuncular, sütunlarda mapler, hücrelerde W-L bulunur. **Tümü / Solo / Birlikte** düğmesiyle filtrelenir. Premade grubun ortak satırı ve iki takımın toplamı da gösterilir.
+- **Kadro ve rol etiketleri:** Her oyuncunun seviyesi, Elo'su, bu maçın mapindeki son N maç sonucu ve K/D'si. Rol etiketleri oyuncunun o mapteki tüm zamanlar istatistiğinden çıkar (mapte 10 maçtan azı varsa genel istatistikten): **AWP** (kill'lerin en az %20'si AWP), **Entry** (entry oranı en az %26), **Flaş** (raund başına 0,65'ten fazla flaş), **Utility** (raund başına 5,5'ten fazla utility hasarı), **Clutch** (en az 30 denemede 1v1 kazanma oranı en az %55). Hiçbiri tutmazsa **Rifler**.
+- **Arkadaşlık ve yeni hesap uyarısı:** FACEIT'te birbirinin arkadaşı olan oyuncular premade kartında **ARKADAŞ** etiketiyle gösterilir; son N maçta hiç birlikte oynamamış arkadaşlar ayrıca listelenir. Hesabı 90 günden yeni ya da toplam 100 maçtan az olan oyuncuya **Yeni hesap** etiketi, bu oyuncunun K/D'si 1,3 ve üstündeyse **Smurf?** etiketi eklenir.
 - **İkililer ve karşılaşmalar:** Oyuncu çiftlerinin birlikte oynadığı maç sayısı ve aynı takımdaki oyuncuların daha önce birbirine karşı oynadığı maçlar.
+
+Premade kartındaki sayılar **tam o kadroyla** oynanan maçlardır. Örneğin "A + B + C + D · 7 maç" kartı, bu dört oyuncunun aynı tarafta olduğu maçları sayar. Beşinci oyuncu o maçlarda bu takımdan biri değildir.
 
 "Birlikte" demek, oyuncunun şu anki takım arkadaşlarından en az biriyle aynı tarafta oynadığı maç demek. Sadece 5v5 maçlar sayılır; aim ve 1v1 maçları elenir.
 
@@ -48,11 +52,13 @@ Firefox'ta geçici eklenti, tarayıcı kapanınca silinir. Kalıcı kurulum içi
 maç odası URL'i → GET /matches/{id}                      kadrolar, bu maçın mapi
 her oyuncu      → GET /players/{id}/history?game=cs2      son N maç: taraflar, kazanan
                 → GET /players/{id}/games/cs2/stats       maç başına map, sonuç, K/D, ADR
+                → GET /players/{id}                       Elo, hesap tarihi, arkadaş listesi
+                → GET /players/{id}/stats/cs2             tüm zamanlar, map bazında rol istatistikleri
 eksik mapler    → GET /matches/{id}                       voting.map.pick
 match_id'ye göre birleştir → aynı maçta aynı tarafta olanlar = birlikte oynamış
 ```
 
-Oyuncu geçmişleri 15 dakika, maç mapleri kalıcı olarak önbelleğe alınır. Paneldeki yenile butonu önbelleği atlayıp verileri yeniden çeker. FACEIT'in istek limitine takılmamak için istekler sınırlı sayıda paralel gönderilir; 429 hatası gelirse beklenip tekrar denenir.
+Oyuncu geçmişleri 15 dakika, profiller ve rol istatistikleri 1 gün, maç mapleri kalıcı olarak önbelleğe alınır. Paneldeki yenile butonu önbelleği atlayıp verileri yeniden çeker. FACEIT'in istek limitine takılmamak için istekler sınırlı sayıda paralel gönderilir; 429 hatası gelirse beklenip tekrar denenir.
 
 ## Geliştirme
 

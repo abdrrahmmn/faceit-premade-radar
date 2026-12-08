@@ -151,3 +151,65 @@ test("vetoRows farka göre SEÇ / BAN / DENK, az örnekte öneri vermez ve lehe 
     ["Cache", "few", null],
   ]);
 });
+
+test("slimProfile: map segmentleri, Elo, hesap tarihi", () => {
+  const prof = A.slimProfile(
+    { activated_at: "2026-04-29T15:51:44.023Z", friends_ids: ["x"], games: { cs2: { faceit_elo: 1577, skill_level: 8 } } },
+    {
+      lifetime: { Matches: "580", "Sniper Kill Rate": "0.1", "Average K/D Ratio": "1.12" },
+      segments: [
+        { label: "Anubis", mode: "5v5", type: "Map", stats: { Matches: "124", "Sniper Kill Rate": "0.32", "Entry Rate": "0.31", "Flashes per Round": "0.69" } },
+        { label: "Aim_map", mode: "1v1", type: "Map", stats: { Matches: "5" } },
+      ],
+    }
+  );
+  assert.equal(prof.elo, 1577);
+  assert.equal(prof.level, 8);
+  assert.deepEqual(prof.friends, ["x"]);
+  assert.deepEqual(Object.keys(prof.maps), ["Anubis"]);
+  assert.equal(prof.maps.Anubis.n, 124);
+  assert.equal(prof.life.kd, 1.12);
+  assert.equal(A.slimProfile(null, null).life, null);
+});
+
+test("roleTags: AWP önde, en fazla 2 etiket, az maçta genel istatistik, yoksa Rifler", () => {
+  const prof = {
+    life: { n: 500, sniper: 0.02, entry: 0.18, flash: 0.3, util: 3, c1: 0.4, c1n: 100 },
+    maps: {
+      Anubis: { n: 124, sniper: 0.32, entry: 0.31, flash: 0.69, util: 3.9, c1: 0.48, c1n: 58 },
+      Train: { n: 5, sniper: 0.5, entry: 0.5, flash: 1, util: 9, c1: 1, c1n: 50 },
+    },
+  };
+  const anubis = A.roleTags(prof, "Anubis");
+  assert.equal(anubis.scope, "Anubis");
+  assert.deepEqual(anubis.tags.map((t) => t.key), ["awp", "entry"]);
+  assert.equal(anubis.tags[0].value, "%32");
+  const train = A.roleTags(prof, "Train");
+  assert.equal(train.scope, "genel");
+  assert.deepEqual(train.tags.map((t) => t.key), ["rifler"]);
+  assert.deepEqual(A.roleTags(null, "Anubis").tags, []);
+  const clutch = A.roleTags({ life: { n: 50, c1: 0.6, c1n: 29 }, maps: {} });
+  assert.deepEqual(clutch.tags.map((t) => t.key), ["rifler"], "30 denemeden az clutch sayılmaz");
+});
+
+test("accountFlag: yeni hesap ve smurf şüphesi", () => {
+  const now = Date.parse("2026-12-08T00:00:00Z");
+  const old = Date.parse("2020-01-01T00:00:00Z");
+  const fresh = Date.parse("2026-11-01T00:00:00Z");
+  assert.equal(A.accountFlag({ activatedAt: old, life: { n: 900, kd: 1.5 } }, now), null);
+  assert.equal(A.accountFlag({ activatedAt: fresh, life: { n: 40, kd: 1.0 } }, now).key, "new");
+  const s = A.accountFlag({ activatedAt: old, life: { n: 60, kd: 1.45 } }, now);
+  assert.equal(s.key, "smurf");
+  assert.deepEqual(s.reasons, ["toplam 60 maç", "K/D 1.45"]);
+  assert.equal(A.accountFlag(null), null);
+});
+
+test("friendPairs: tek taraflı listelense de takım içi arkadaşlık bulunur", () => {
+  const players = [
+    { id: "a", nickname: "A" },
+    { id: "b", nickname: "B" },
+    { id: "c", nickname: "C" },
+  ];
+  const pairs = A.friendPairs(players, { a: { friends: ["c", "zz"] }, b: { friends: [] } });
+  assert.deepEqual(pairs, [{ ids: ["a", "c"], names: ["A", "C"] }]);
+});

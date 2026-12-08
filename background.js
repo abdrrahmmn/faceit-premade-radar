@@ -6,6 +6,7 @@ if (typeof importScripts === "function") importScripts("lib/compat.js", "lib/api
 
 const DEFAULTS = { apiKey: "", nickname: "", playerId: "", matchCount: 50, showOwnTeam: false };
 const HISTORY_TTL_MS = 15 * 60 * 1000;
+const PROFILE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_MAP_LOOKUPS = 40;
 
 async function getSettings() {
@@ -36,7 +37,7 @@ async function cached(key, ttlMs, loader, force = false) {
 async function pruneCache() {
   const all = await browser.storage.local.get(null);
   const stale = Object.keys(all).filter(
-    (k) => (k.startsWith("c:p:") || k.startsWith("c:p2:")) && Date.now() - (all[k] && all[k].t) > 24 * 60 * 60 * 1000
+    (k) => /^c:(p|p2|prof):/.test(k) && Date.now() - (all[k] && all[k].t) > 2 * PROFILE_TTL_MS
   );
   const maps = Object.keys(all).filter((k) => k.startsWith("c:map:"));
   if (maps.length > 5000) {
@@ -63,6 +64,20 @@ function loadPlayer(api, playerId, count, force) {
         history: history.value.map(PremadeAnalyze.slimHistoryItem),
         stats: stats.status === "fulfilled" ? PremadeAnalyze.slimStats(stats.value) : [],
       };
+    },
+    force
+  );
+}
+
+// Profil (Elo, hesap tarihi, arkadaşlar) + tüm zamanların map bazında rol istatistikleri. Günde bir yenilenir.
+function loadProfile(api, playerId, force) {
+  return cached(
+    `c:prof:${playerId}`,
+    PROFILE_TTL_MS,
+    async () => {
+      const [profile, lifetime] = await Promise.allSettled([api.player(playerId), api.lifetimeStats(playerId)]);
+      if (profile.status === "rejected") throw profile.reason;
+      return PremadeAnalyze.slimProfile(profile.value, lifetime.status === "fulfilled" ? lifetime.value : null);
     },
     force
   );
@@ -129,7 +144,15 @@ async function analyzeRoom(matchId, force) {
       const statsByPlayer = {};
       const mapByMatch = {};
       const warnings = [];
-      const loaded = await Promise.allSettled(team.players.map((p) => loadPlayer(api, p.id, settings.matchCount, force)));
+      const [loaded, profs] = await Promise.all([
+        Promise.allSettled(team.players.map((p) => loadPlayer(api, p.id, settings.matchCount, force))),
+        Promise.allSettled(team.players.map((p) => loadProfile(api, p.id))),
+      ]);
+      // Profil alınamazsa sadece rol/arkadaş bilgisi eksik kalır; analiz devam eder.
+      const profiles = {};
+      profs.forEach((r, i) => {
+        if (r.status === "fulfilled" && r.value) profiles[team.players[i].id] = r.value;
+      });
       loaded.forEach((r, i) => {
         const p = team.players[i];
         if (r.status === "fulfilled") {
@@ -156,6 +179,9 @@ async function analyzeRoom(matchId, force) {
         name: team.name,
         players: team.players,
         warnings,
+        // Arkadaş listeleri panele gönderilmez; sadece takım içindeki eşleşmeler gider.
+        profiles: Object.fromEntries(Object.entries(profiles).map(([id, { friends, ...rest }]) => [id, rest])),
+        friendPairs: PremadeAnalyze.friendPairs(team.players, profiles),
         stats: PremadeAnalyze.playerStats({ ...input, statsByPlayer }),
         ...PremadeAnalyze.analyzeTeam(input),
       };
