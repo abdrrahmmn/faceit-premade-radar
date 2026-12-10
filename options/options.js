@@ -57,18 +57,39 @@ async function save() {
 
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  await save();
-  if (!$("apiKey").value) {
-    setStatus("Kaydedildi. Doğrulama için API anahtarı gerekli.", "err");
-    return;
-  }
-  setStatus("Doğrulanıyor…");
-  const r = await browser.runtime.sendMessage({ type: "verify" });
-  if (r && r.ok) {
-    $("nickname").value = r.nickname;
-    setStatus(`Kaydedildi ✓ ${r.nickname} · ${r.elo ?? "?"} Elo · Seviye ${r.level ?? "?"}`, "ok");
-  } else {
-    setStatus((r && r.message) || "Hata", "err");
+  const submit = e.currentTarget.querySelector('button[type="submit"]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  let saved = false;
+  let responseTimer;
+  try {
+    await save();
+    saved = true;
+    if (!$("apiKey").value) {
+      setStatus("Kaydedildi. Doğrulama için API anahtarı gerekli.", "err");
+      return;
+    }
+    setStatus("Doğrulanıyor…");
+    const timeout = new Promise((resolve) => {
+      responseTimer = setTimeout(() => resolve({
+        message: "Eklentinin arka planı zamanında yanıt vermedi. Tekrar dene.",
+      }), 15_000);
+    });
+    const r = await Promise.race([browser.runtime.sendMessage({ type: "verify" }), timeout]);
+    if (r?.ok) {
+      $("nickname").value = r.nickname;
+      setStatus(`Kaydedildi ✓ ${r.nickname} · ${r.elo ?? "?"} Elo · Seviye ${r.level ?? "?"}`, "ok");
+    } else {
+      setStatus(r?.message || r?.error?.message || "Eklentinin arka planından doğrulama yanıtı gelmedi.", "err");
+    }
+  } catch {
+    const message = saved
+      ? "Eklentinin arka planına ulaşılamadı. Eklentiyi yeniden yükleyip tekrar dene."
+      : "Ayarlar kaydedilemedi. Tekrar dene.";
+    setStatus(message, "err");
+  } finally {
+    clearTimeout(responseTimer);
+    submit.disabled = false;
   }
 });
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FACEIT Premade Radar",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "FACEIT maç odasında rakip oyuncuların birlikte girdiği maçları ve birlikteyken map bazında galibiyet/mağlubiyet durumlarını gösterir.",
   "icons": {
     "48": "icons/icon.svg",

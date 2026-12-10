@@ -215,12 +215,14 @@ async function verify() {
   const settings = await getSettings();
   if (!settings.apiKey) return { ok: false, message: "Önce API anahtarını gir." };
   if (!settings.nickname) return { ok: false, message: "Profil linkini ya da nickname'ini gir." };
+  const signal = AbortSignal.timeout(10_000);
   try {
-    const p = await FaceitApi.create(settings.apiKey).playerByNickname(settings.nickname);
+    const p = await FaceitApi.create(settings.apiKey, { signal }).playerByNickname(settings.nickname);
     await browser.storage.local.set({ playerId: p.player_id, nickname: p.nickname });
     const cs2 = (p.games && p.games.cs2) || {};
     return { ok: true, nickname: p.nickname, elo: cs2.faceit_elo, level: cs2.skill_level };
   } catch (e) {
+    if (signal.aborted) return { ok: false, message: "FACEIT doğrulama isteği zaman aşımına uğradı. Tekrar dene." };
     if (e && e.status === 404) return { ok: false, message: `"${settings.nickname}" adlı oyuncu bulunamadı. Büyük/küçük harf önemli; en garantisi profil linkini yapıştırmak.` };
     return { ok: false, message: errorInfo(e).message };
   }
